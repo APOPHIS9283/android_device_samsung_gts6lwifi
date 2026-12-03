@@ -7,7 +7,7 @@ $(call inherit-product, vendor/twrp/config/common.mk)
 
 # Device identifier
 PRODUCT_DEVICE := gts6lwifi
-PRODUCT_NAME := twrp_gts6lwifi
+PRODUCT_NAME := omni_gts6lwifi
 PRODUCT_BRAND := samsung
 PRODUCT_MODEL := SM-T860
 PRODUCT_MANUFACTURER := samsung
