@@ -1,0 +1,117 @@
+name: Build TWRP Recovery (gts6lwifi)
+
+on:
+  workflow_dispatch:
+    inputs:
+      lunch_target:
+        description: 'Lunch target (matches omni_gts6lwifi.mk)'
+        required: true
+        default: 'omni_gts6lwifi-eng'
+      release_tag:
+        description: 'Optional custom release tag (leave blank for auto-timestamp)'
+        required: false
+        default: ''
+
+jobs:
+  build:
+    name: Compile & Release TWRP 9.0 (omni_gts6lwifi)
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    container:
+      image: ubuntu:20.04
+      options: --privileged
+
+    steps:
+      - name: Free up runner disk space
+        run: |
+          df -h
+          rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h
+
+      - name: Install TWRP 9.0 build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
+            lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev \
+            libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool \
+            squashfs-tools xsltproc zip zlib1g-dev openjdk-8-jdk python2 \
+            ca-certificates wget unzip
+          ln -sf /usr/bin/python2 /usr/bin/python
+
+      - name: Install repo tool
+        run: |
+          curl -s https://storage.googleapis.com/git-repo-downloads/repo > /usr/local/bin/repo
+          chmod a+x /usr/local/bin/repo
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+          git config --global color.ui false
+
+      - name: Initialize and sync TWRP 9.0 manifest
+        run: |
+          mkdir -p /workspace/twrp
+          cd /workspace/twrp
+          repo init --depth=1 -u https://github.com/minimal-manifest-twrp/platform_manifest_twrp_omni.git -b twrp-9.0
+          repo sync -c -j$(nproc --all) --force-sync --no-clone-bundle --no-tags
+
+      - name: Clone device tree (APOPHIS9283/android_device_samsung_gts6lwifi)
+        run: |
+          git clone --depth=1 -b ${{ github.ref_name }} \
+            https://github.com/${{ github.repository }}.git \
+            /workspace/twrp/device/samsung/gts6lwifi
+
+      - name: Build recoveryimage
+        run: |
+          cd /workspace/twrp
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export LC_ALL=C
+          export USE_CCACHE=1
+          source build/envsetup.sh
+          lunch ${{ github.event.inputs.lunch_target || 'omni_gts6lwifi-eng' }}
+          mka recoveryimage -j$(nproc --all)
+
+      - name: Package recovery.img and Odin tar.md5
+        id: package
+        run: |
+          OUT_DIR="/workspace/twrp/out/target/product/gts6lwifi"
+          mkdir -p /workspace/artifacts
+          cp "$OUT_DIR/recovery.img" /workspace/artifacts/twrp-gts6lwifi.img
+          cd /workspace/artifacts
+          tar -H ustar -c twrp-gts6lwifi.img > twrp-gts6lwifi.tar
+          md5sum -t twrp-gts6lwifi.tar >> twrp-gts6lwifi.tar
+          mv twrp-gts6lwifi.tar twrp-gts6lwifi.tar.md5
+          BUILD_DATE=$(date -u +'%Y%m%d-%H%M')
+          echo "build_date=$BUILD_DATE" >> "$GITHUB_OUTPUT"
+          ls -lh /workspace/artifacts
+
+      - name: Upload TWRP artifacts (backup)
+        uses: actions/upload-artifact@v4
+        with:
+          name: TWRP-gts6lwifi-${{ github.sha }}
+          path: |
+            /workspace/artifacts/twrp-gts6lwifi.img
+            /workspace/artifacts/twrp-gts6lwifi.tar.md5
+          retention-days: 14
+
+      - name: Publish to GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || format('twrp-gts6lwifi-{0}', steps.package.outputs.build_date) }}
+          name: TWRP 3.x for Galaxy Tab S6 Wi-Fi (gts6lwifi) - ${{ steps.package.outputs.build_date }}
+          body: |
+            Automated TWRP recovery build for Samsung Galaxy Tab S6 Wi-Fi (`SM-T860` / `gts6lwifi`).
+
+            - **Commit:** `${{ github.sha }}`
+            - **Lunch Target:** `${{ github.event.inputs.lunch_target || 'omni_gts6lwifi-eng' }}`
+            - **Files included:**
+              - `twrp-gts6lwifi.tar.md5` (Flash in Odin `AP` slot)
+              - `twrp-gts6lwifi.img` (Raw recovery image)
+          files: |
+            /workspace/artifacts/twrp-gts6lwifi.img
+            /workspace/artifacts/twrp-gts6lwifi.tar.md5
+          draft: false
+          prerelease: false
