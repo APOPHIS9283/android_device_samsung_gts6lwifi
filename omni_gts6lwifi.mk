@@ -1,9 +1,9 @@
-# Inherit from common AOSP 64-bit configuration
+# Inherit from common 64-bit and embedded product configurations
 $(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit.mk)
-$(call inherit-product, $(SRC_TARGET_DIR)/product/aosp_base.mk)
+$(call inherit-product, $(SRC_TARGET_DIR)/product/embedded.mk)
 
-# Inherit from TWRP common configuration
-$(call inherit-product, vendor/twrp/config/common.mk)
+# Inherit from Omni/TWRP 9.0 common configuration
+$(call inherit-product, vendor/omni/config/common.mk)
 
 # Device identifier
 PRODUCT_DEVICE := gts6lwifi
@@ -13,5 +13,5 @@ PRODUCT_MODEL := SM-T860
 PRODUCT_MANUFACTURER := samsung
 PRODUCT_RELEASE_NAME := gts6lwifi
 
-# Shipping API Level (Android 9 = 28, Android 12 = 31)
+# Shipping API Level (Android 9 = 28)
 PRODUCT_SHIPPING_API_LEVEL := 28
