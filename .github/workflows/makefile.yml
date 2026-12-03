@@ -21,6 +21,9 @@ jobs:
     container:
       image: ubuntu:20.04
       options: --privileged
+    defaults:
+      run:
+        shell: bash
 
     steps:
       - name: Free up runner disk space
@@ -105,13 +108,6 @@ jobs:
           body: |
             Automated TWRP recovery build for Samsung Galaxy Tab S6 Wi-Fi (`SM-T860` / `gts6lwifi`).
 
-            - **Commit:** `${{ github.sha }}`
-            - **Lunch Target:** `${{ github.event.inputs.lunch_target || 'omni_gts6lwifi-eng' }}`
+            - **Commit:** `${{ github.sha }}` - **Lunch Target:** `${{ github.event.inputs.lunch_target || 'omni_gts6lwifi-eng' }}`
             - **Files included:**
-              - `twrp-gts6lwifi.tar.md5` (Flash in Odin `AP` slot)
-              - `twrp-gts6lwifi.img` (Raw recovery image)
-          files: |
-            /workspace/artifacts/twrp-gts6lwifi.img
-            /workspace/artifacts/twrp-gts6lwifi.tar.md5
-          draft: false
-          prerelease: false
+              - `twrp-gts6lwifi.tar.md5` (Flash in Odin `AP
